@@ -64,6 +64,7 @@ func New(l *lexer.Lexer) *Parser {
 	p.registerPrefix(token.FALSE, p.parseBoolean)
 	p.registerPrefix(token.LPAREN, p.parseGroupedExpression)
 	p.registerPrefix(token.IF, p.parseIfExpression)
+	p.registerPrefix(token.FUNCTION, p.parseFunctionLiteral)
 
 	// 注册中缀表达式解析函数
 	p.registerInfix(token.PLUS, p.parseInfixExpression)
@@ -310,6 +311,57 @@ func (p *Parser) parseBlockStatement() *ast.BlockStatement {
 	}
 
 	return block
+}
+
+func (p *Parser) parseFunctionLiteral() ast.Expression {
+	lit := &ast.FunctionLiteral{Token: p.curToken}
+
+	// (
+	if !p.expectToken(token.LPAREN) {
+		return nil
+	}
+
+	// ...)
+	lit.Parameters = p.parseFunctionParameters()
+
+	// {
+	if !p.expectToken(token.LBRACE) {
+		return nil
+	}
+
+	// ...}
+	lit.Body = p.parseBlockStatement()
+
+	return lit
+}
+
+func (p *Parser) parseFunctionParameters() []*ast.Identifier {
+	identifies := []*ast.Identifier{}
+
+	// 直接就是 )，也就是没有参数列表
+	if p.peekTokenIs(token.RPAREN) {
+		p.nextToken()
+		return identifies
+	}
+
+	// 有参数列表
+	p.nextToken()
+
+	ident := &ast.Identifier{Token: p.curToken, Value: p.curToken.Literal}
+	identifies = append(identifies, ident)
+
+	for p.peekTokenIs(token.COMMA) {
+		p.nextToken()
+		p.nextToken()
+		ident := &ast.Identifier{Token: p.curToken, Value: p.curToken.Literal}
+		identifies = append(identifies, ident)
+	}
+
+	if !p.expectToken(token.RPAREN) {
+		return nil
+	}
+
+	return identifies
 }
 
 func (p *Parser) curTokenIs(t token.TokenType) bool {
